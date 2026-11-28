@@ -37,6 +37,7 @@ class FeatureVector:
     outcome: float | None
     observed: bool
     input_values: tuple[float, ...]
+    interrupt_minutes: float | None = None
 
 
 @dataclass(frozen=True, slots=True)

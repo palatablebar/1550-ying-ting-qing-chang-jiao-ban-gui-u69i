@@ -6,7 +6,10 @@ FIELDS = {'seats': ('总座数', '席', 85, 320),
  'minutes': ('片尾结束至下一场', 'min', 12, 48),
  'bins': ('厅外垃圾桶', '个', 1, 12),
  'stairs': ('清理阶梯', '级', 5, 48)}
-LIMITS = {'result_max': 10000}
+LIMITS = {'result_max': 10000, 'interrupt_max': 480}
+# 中断时长只是完工耗时的下限：不进训练、不进误差，单独标记为右截尾。
+INTERRUPT_FIELD = 'interrupt_minutes'
+INTERRUPT_TITLE = '中断时长'
 
 
 class MeasureIssue(ValueError):
@@ -32,10 +35,11 @@ class CinemareadyRecord:
     minutes: float | None
     bins: float | None
     stairs: float | None
+    interrupt_minutes: float | None = None
 
     def signature(self):
         return (self.key, self.cohort, self.day, self.revision, self.result_day, self.outcome, self.observed,
-                *(getattr(self, key) for key in FIELDS))
+                *(getattr(self, key) for key in FIELDS), self.interrupt_minutes)
 
 
 @dataclass(frozen=True, slots=True)

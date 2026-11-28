@@ -32,6 +32,7 @@ class Prediction:
     outcome: float | None
     observed: bool
     input_values: tuple[float, ...]
+    interrupt_minutes: float | None = None
 
     def evidence(self):
         return {'单号': self.key, '分组': self.cohort, '工作日': self.day, '估计': self.score,

@@ -68,7 +68,8 @@ def numeric_fields(raw, fitted):
 def transform(row, reference):
     raw, missed = measurement(row,reference.fill)
     scaled, factors, outside = numeric_fields(raw,reference)
-    return FeatureVector(row.key,row.cohort,row.day,scaled,factors,missed,outside,row.outcome,row.observed,raw)
+    return FeatureVector(row.key,row.cohort,row.day,scaled,factors,missed,outside,row.outcome,row.observed,raw,
+                         getattr(row,'interrupt_minutes',None))
 
 
 def transform_all(observations, reference):

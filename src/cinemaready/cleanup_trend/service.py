@@ -40,7 +40,8 @@ def predict_one(fit, sample):
     if predicted<0:
         raise ArithmeticError('连续计算结果低于物理下限')
     data = sample.excursions, sample.outcome, sample.observed, sample.input_values
-    return Prediction(sample.key,sample.cohort,sample.day,predicted,tuple(coefficients),sample.missing,*data)
+    return Prediction(sample.key,sample.cohort,sample.day,predicted,tuple(coefficients),sample.missing,*data,
+                      getattr(sample,'interrupt_minutes',None))
 
 
 def predict(fit, observations, feature_stamp):

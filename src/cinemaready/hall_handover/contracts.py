@@ -1,6 +1,6 @@
 from dataclasses import dataclass
 
-POLICY_VERSION = 'cinemaready.20261125.v1'
+POLICY_VERSION = 'cinemaready.20261128.v2'
 
 
 @dataclass(frozen=True, slots=True)

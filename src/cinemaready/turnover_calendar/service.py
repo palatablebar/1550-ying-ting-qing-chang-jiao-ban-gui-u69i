@@ -8,6 +8,9 @@ from .contracts import Chronology, FoldSummary, Span, WindowRule
 def assign_fold(record, rule):
     if record.day in rule.live and record.day <= rule.as_of and record.received <= rule.as_of:
         return 'live', 'OPEN_RUN'
+    if record.interrupt_minutes is not None:
+        # 中断时长只是下限：不进训练与误差，也不允许借用任何历史窗口。
+        return None, 'INTERRUPTED_LOWER_BOUND'
     for name, span in rule.folds():
         if record.day not in span:
             continue

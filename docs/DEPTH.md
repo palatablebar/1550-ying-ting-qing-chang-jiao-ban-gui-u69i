@@ -13,9 +13,10 @@ AI/ML · 传统ML · 中型
 | M3 | 清理因素 | 原始数据到特征 | `src/cinemaready/hall_signature/service.py` | `tests/test_hall_signature.py` |
 | M4 | 耗时滚动 | 训练及可重复推断 | `src/cinemaready/cleanup_trend/service.py` | `tests/test_cleanup_trend.py` |
 | M5 | 窗口复算 | 回放误差及可信区间 | `src/cinemaready/slot_backcheck/service.py` | `tests/test_slot_backcheck.py` |
-| M6 | 排片分组 | 差异定位和外推审查 | `src/cinemaready/programming_mix/service.py` | `tests/test_programming_mix.py` |
-| M7 | 清场计划 | 硬规则与额度分配 | `src/cinemaready/usher_windows/service.py` | `tests/test_usher_windows.py` |
-| M8 | 开厅交接 | 单据及额度证据 | `src/cinemaready/hall_handover/service.py` | `tests/test_hall_handover.py` |
+| M6 | 派工资格 | 中断下限与回放八成五门槛 | `src/cinemaready/replay_gate/service.py` | `tests/test_replay_gate.py` |
+| M7 | 排片分组 | 差异定位和外推审查 | `src/cinemaready/programming_mix/service.py` | `tests/test_programming_mix.py` |
+| M8 | 清场计划 | 硬规则与额度分配 | `src/cinemaready/usher_windows/service.py` | `tests/test_usher_windows.py` |
+| M9 | 开厅交接 | 单据及额度证据 | `src/cinemaready/hall_handover/service.py` | `tests/test_hall_handover.py` |
 
 ## 深度登记
 
@@ -30,3 +31,5 @@ AI/ML · 传统ML · 中型
 | TRAP-44 | 校准样本不足 | 分派前转人工判读并保留原因 | `src/cinemaready/slot_backcheck/service.py` | `tests/test_slot_backcheck.py::test_empty_calibration_requires_review` |
 | TRAP-53 | 单条推断与混批 | 复用冻结参数，各条估计完全一致 | `src/cinemaready/cleanup_trend/service.py` | `tests/test_cleanup_trend.py::test_input_batch_invariance` |
 | TRAP-54 | 特征版本与模型不配对 | 拒绝继续推断并要求重拟合 | `src/cinemaready/cleanup_trend/service.py` | `tests/test_cleanup_trend.py::test_mismatched_model_input_version_fails` |
+| TRAP-61 | 中断时长被当成完工耗时 | 只作下限：历史单隔离不进训练，当班单按回放八成五门槛决定派工资格，超估时上界记漏估 | `src/cinemaready/replay_gate/service.py` | `tests/test_replay_gate.py::test_historical_interruption_never_enters_training_or_error` |
+| TRAP-62 | 关窗后迟到的完工回执改写回放 | 按到站/成熟时间隔离，回放结论冻结，门槛与处置不变 | `src/cinemaready/turnover_calendar/service.py` | `tests/test_replay_gate.py::test_late_completion_cannot_rewrite_closed_replay_gate` |

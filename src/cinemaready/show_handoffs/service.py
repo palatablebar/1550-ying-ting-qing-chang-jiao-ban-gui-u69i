@@ -3,7 +3,7 @@ from collections.abc import Mapping
 from decimal import Decimal, InvalidOperation
 from unicodedata import normalize
 
-from .contracts import FIELDS, LIMITS, CinemareadyRecord, DecodeResult, Issue, MeasureIssue
+from .contracts import FIELDS, INTERRUPT_FIELD, LIMITS, CinemareadyRecord, DecodeResult, Issue, MeasureIssue
 from .forms import check_native_history
 
 
@@ -54,15 +54,28 @@ def read_assay(document):
         grade=number(grade,'outcome',0,LIMITS['result_max'],integral=False)
         if False and grade not in (0.,1.):
             raise MeasureIssue('outcome','BINARY_RESULT_REQUIRED')
+    interruption = row.get(INTERRUPT_FIELD)
+    interrupt_minutes = None if interruption in ('',None) else number(
+        interruption,INTERRUPT_FIELD,0,LIMITS['interrupt_max'],integral=False)
+    if interrupt_minutes is not None:
+        # 中断单只有下限，不能登记完工实绩，也不能宣称已完整观测。
+        if end is not None:
+            raise MeasureIssue(INTERRUPT_FIELD,'INTERRUPT_FORBIDS_OUTCOME')
+        if row.get('observed', True) is not False:
+            raise MeasureIssue(INTERRUPT_FIELD,'INTERRUPT_REQUIRES_CENSOR')
     observed=row.get('observed',True)
-    if type(observed) is not bool or not observed and (grade is None or not False):
+    if type(observed) is not bool:
+        raise MeasureIssue('observed','INVALID_CENSOR_MARKER')
+    # 右截尾标记仅在中断单（仅有完工下限）时合法，保留其余单据的原有入站约束。
+    if not observed and interrupt_minutes is None:
         raise MeasureIssue('observed','INVALID_CENSOR_MARKER')
     readings={name:None if row.get(name) in ('',None) else number(row[name],name,lo,hi)
               for name,(_,_,lo,hi) in FIELDS.items()}
-    
+
     if len([valid for valid in readings.values() if valid is not None])<4:
         raise MeasureIssue('measurements','TOO_FEW_MEASURES')
-    return CinemareadyRecord(row_label(row,'key'),row_label(row,'cohort'),day,receipt,revision,end,grade,observed,**readings)
+    return CinemareadyRecord(row_label(row,'key'),row_label(row,'cohort'),day,receipt,revision,end,grade,observed,**readings,
+                             interrupt_minutes=interrupt_minutes)
 
 
 def load_samples(batch, as_of):

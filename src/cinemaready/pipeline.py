@@ -10,6 +10,7 @@ from .slot_backcheck import service as calibration_service
 from .programming_mix import service as monitor_service
 from .usher_windows import service as dispatch_service
 from .hall_handover import service as audit_service
+from .replay_gate import service as gate_service
 from .turnover_calendar import contracts as window_contract
 
 PRESET = Path(__file__).resolve().parents[2] / 'sample_data' / 'show_handoffs_sample.json'
@@ -18,6 +19,7 @@ MODULES = (('show_handoffs', '场次交接'),
  ('hall_signature', '清理因素'),
  ('cleanup_trend', '耗时滚动'),
  ('slot_backcheck', '窗口复算'),
+ ('replay_gate', '派工资格'),
  ('programming_mix', '排片分组'),
  ('usher_windows', '清场计划'),
  ('hall_handover', '开厅交接'))
@@ -120,7 +122,9 @@ def execute(documents, capacity=12, mode='balanced', *, as_of=96):
     dossier = ShiftDossier(documents,as_of)
     fitted_calibration, estimates = dossier.grading()
     evaluated, checked_live, drift = dossier.verification(estimates,fitted_calibration)
-    allocation = dispatch_service.plan_jobs(checked_live,drift.domain,capacity,mode)
+    qualification = gate_service.qualify_dispatch(evaluated, checked_live)
+    allocation = dispatch_service.plan_jobs(checked_live,drift.domain,capacity,mode,
+                                            blocked_cohorts=qualification.blocked_cohorts)
     closed = dossier.seal(allocation,mode)
     intake,windows,state,features,kernel = dossier.accepted,dossier.history,dossier.feature_stamp,dossier.prepared,dossier.forecaster
     scored = estimates['live']
@@ -136,6 +140,11 @@ def execute(documents, capacity=12, mode='balanced', *, as_of=96):
     ]
     vectors = {item.key: item for item in features.live}
     row_list = rows_for(allocation, scored, vectors)
+    interrupt_marks = gate_service.interruption_marks(qualification, checked_live)
+    for row in row_list:
+        mark = interrupt_marks.get(row['key'])
+        if mark is not None:
+            row['interruption'] = mark
     operating_rows = dispatch_service.operating_ledger(row_list)
     overtime = calibration_service.boundary_diagnostics(evaluated, 15)
     sector = calibration_service.sector_replay(evaluated, 15)
@@ -144,18 +153,20 @@ def execute(documents, capacity=12, mode='balanced', *, as_of=96):
     features_glance = feature_service.feature_evidence(state) + feature_service.measure_review(features)
     weight_rows = [{'量测': key, '取值': value} for key, value in kernel.evidence]
     ignored = [issue.evidence() for issue in intake.issues]
+    gate_rows = gate_service.gate_evidence(qualification)
     details = [
         stage_at(0, f'接收 {intake.source_rows} 条，采用 {len(intake.entries)} 条', intake_service.preliminary_evidence(intake), ignored),
         stage_at(1, f'拟合 {len(windows.train)} 条，校准 {len(windows.calibration)} 条，回放 {len(windows.replay)} 条', cohort_service.window_evidence(windows) + cohort_service.readiness_evidence(windows, as_of)),
         stage_at(2, '特征转换版本 ' + state.fingerprint, features_glance),
         stage_at(3, kernel.name, weight_rows + model_service.inspection_rows(kernel, features) + comparison_rows(scored)),
         stage_at(4, f'{fitted_calibration.method} · {performance.status} · {performance.count} 条回放实绩', calibration_service.calibration_evidence(performance) + [overtime] + sector),
-        stage_at(5, f'{drift.status} · {len(drift.domain)} 张单据需外推判读', monitor_service.shift_evidence(drift, coverage) + operating_shift),
-        stage_at(6, f'本班占用 {allocation.capacity-allocation.balance} / {allocation.capacity} 个工位单位', dispatch_service.action_evidence(allocation) + dispatch_service.operating_group(checked_live, allocation)),
-        stage_at(7, f'处置凭证 {closed.stamp} · 额度守恒', audit_service.reconciliation_evidence(closed) + field_evidence['执行业务单']),
+        stage_at(5, f'派工门槛 {qualification.threshold:.0%} · 转人工作业区 {len(qualification.blocked_cohorts)} 个', gate_rows),
+        stage_at(6, f'{drift.status} · {len(drift.domain)} 张单据需外推判读', monitor_service.shift_evidence(drift, coverage) + operating_shift),
+        stage_at(7, f'本班占用 {allocation.capacity-allocation.balance} / {allocation.capacity} 个工位单位', dispatch_service.action_evidence(allocation) + dispatch_service.operating_group(checked_live, allocation)),
+        stage_at(8, f'处置凭证 {closed.stamp} · 额度守恒', audit_service.reconciliation_evidence(closed) + field_evidence['执行业务单']),
     ]
-    details[6]['operating_rows'] = operating_rows
-    details[6]['operating_title'] = '清场倒排窗口'
+    details[7]['operating_rows'] = operating_rows
+    details[7]['operating_title'] = '清场倒排窗口'
     points = [{'label': row['key'], 'value': row['estimate'], 'state': row['state'], 'zone': row['zone'],
                'upper': row['interval'], 'cost': row['cost']} for row in sorted(row_list, key=lambda row: row['key'])]
     def estimate(vector):
@@ -167,12 +178,18 @@ def execute(documents, capacity=12, mode='balanced', *, as_of=96):
         current = vectors[row['key']]
         row['alternatives'] = feature_service.render_interventions(current, state, estimate)
         row['joint_experiments'] = feature_service.render_joint_experiments(current,state,estimate)
-    details[7]['records'].extend(audit_service.site_checklist(row_list))
-    details[7]['records'].extend(audit_service.intervention_summary(row_list))
+    details[8]['records'].extend(audit_service.site_checklist(row_list))
+    details[8]['records'].extend(audit_service.intervention_summary(row_list))
     overview_report = {'capacity' : capacity, 'mode': mode, 'as_of': as_of, 'sample_hash': closed.batch_hash,
               'policy_hash': closed.policy_hash, 'feature_stamp': state.fingerprint,
               'model': kernel.name, 'run_id': closed.stamp, 'object_name': DISPLAY['object_name'],
               'unit': DISPLAY['unit'], 'sections': details, 'flow_counts': list(states.items()),
+              'dispatch_gate': {'threshold': qualification.threshold,
+                                'blocked_cohorts': sorted(qualification.blocked_cohorts),
+                                'interruption_records': sorted(qualification.interruption_keys),
+                                'underestimated': sorted(qualification.underestimate_keys),
+                                'pending_unfinished': sorted(qualification.pending_keys),
+                                'evidence': gate_rows},
               'measures': {'seats': ('总座数', '席'),
  'filled': ('本场上座', '%'),
  'spill': ('报告污渍点', '处'),

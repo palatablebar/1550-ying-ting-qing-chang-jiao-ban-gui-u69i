@@ -8,7 +8,7 @@ let currentBatch = null;
 const order = {key:'单号',zone:'作业区',estimate:'估计',interval:'估计区间',state:'处置',cost:'用量',reason:'原因码',evidence:'处理依据',drivers:'主要影响项',missing:'缺测量',hits:'命中规则'};
 const visibleOrder = ['key','zone','estimate','state','cost'];
 let ledger;
-let focus = 6;
+let focus = 7;
 let currentItem;
 
 function valueOf(item) {
@@ -108,6 +108,13 @@ function showDetail() {
         const details = node('dl',undefined,'record-fields');
         Object.entries(order).forEach(([key,title]) => details.append(node('dt',title),node('dd',currentItem[key])));
         card.append(details);
+        if (currentItem.interruption) {
+            const note = currentItem.interruption;
+            const interrupt = node('dl',undefined,'record-fields');
+            interrupt.append(node('dt','中断时长（完工下限）'),node('dd',`${valueOf(note['中断时长'])} 分钟`));
+            interrupt.append(node('dt','漏估判定'),node('dd',note['漏估'] ? `是 · ${note['原因码']}` : '否'));
+            card.append(node('h3','中断单 · 不进训练与误差','inner-heading'),interrupt);
+        }
         const plan = ledger.sections.find(section => section.operating_rows);
         const fieldNotes = plan?.operating_rows.filter(item => item['关联单据'] === currentItem.key);
         if (fieldNotes?.length) {
@@ -158,7 +165,7 @@ function showQueue() {
 
 function redraw(data) {
     ledger = data;
-    if (focus === 'record') focus = 6;
+    if (focus === 'record') focus = 7;
     byId('stamp').textContent = data.run_id;
     byId('capacity').value = data.capacity;
     byId('mode').value = data.mode;

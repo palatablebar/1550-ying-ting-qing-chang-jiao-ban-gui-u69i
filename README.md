@@ -8,7 +8,7 @@
 docker compose up -d --build
 ```
 
-访问 `http://127.0.0.1:18649`。样例是可复算的模拟班次，涵盖正常历史、较迟回执、最新冲突版、缺测单和临时分区。
+访问 `http://127.0.0.1:18649`。样例是可复算的模拟班次，涵盖正常历史、较迟回执、最新冲突版、缺测单、临时分区和中断单（含回放达标放行与不足八成五转人工两个作业区）。
 
 ```sh
 docker compose exec -T app python -m cinemaready.entry evaluate --capacity 8 --strategy focus

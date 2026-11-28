@@ -2880,6 +2880,40 @@
       "minutes": 23,
       "bins": 4,
       "stairs": 35
+    },
+    {
+      "key": "CH-IRP-PASS",
+      "cohort": "小剧场",
+      "day": 88,
+      "received": 89,
+      "revision": 1,
+      "result_day": null,
+      "outcome": null,
+      "observed": false,
+      "seats": 238,
+      "filled": 90,
+      "spill": 20,
+      "minutes": 23,
+      "bins": 4,
+      "stairs": 35,
+      "interrupt_minutes": 20.0
+    },
+    {
+      "key": "CH-IRP-FAIL",
+      "cohort": "巨幕厅",
+      "day": 88,
+      "received": 88,
+      "revision": 1,
+      "result_day": null,
+      "outcome": null,
+      "observed": false,
+      "seats": 238,
+      "filled": 90,
+      "spill": 20,
+      "minutes": 23,
+      "bins": 4,
+      "stairs": 35,
+      "interrupt_minutes": 27.0
     }
   ]
 }
